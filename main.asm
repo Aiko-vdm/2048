@@ -31,9 +31,8 @@ BOARDLENGTH4LOGIC EQU 4
 BOARDWIDTH4LOGIC EQU 4
 BOARDSIZE4LOGIC EQU BOARDLENGTH4LOGIC*BOARDWIDTH4LOGIC
 
-BOARDLENGTHLOGIC EQU 3
-BOARDWIDTHLOGIC EQU 3
-BOARDSIZELOGIC EQU BOARDLENGTHLOGIC*BOARDWIDTHLOGIC ;tijdelijk
+GAMEMODE3 EQU 0
+GAMEMODE4 EQU 1
 
 CENTERX EQU (SCRWIDTH-BIGSPRITEWIDTH)/2
 CENTERY EQU (SCRHEIGHT-BIGSPRITEHEIGHT)/2
@@ -107,6 +106,7 @@ endp wait_VBLANK
 PROC drawGameState
 	; draws the current state of the game board
 	; loops over all tiles and draws them if they are not empty
+	ARG @@size, @@board
     USES eax, ebx, edx, esi
 
 	xor edx, edx					; edx = y (row)
@@ -115,21 +115,22 @@ PROC drawGameState
 	@@col:
 	; esi = adres of tile (y * 4 + x) on board
 	mov eax, edx
-	imul eax, BOARDWIDTHLOGIC
+	imul eax, [@@size]
 	add eax, ebx
 	imul eax, SIZE tile
-	lea esi, [board + eax]
+	mov esi,[@@board]
+	add esi, eax
 
 	cmp [(tile ptr esi).value], 0
 	je short @@skip					; empty tile draw nothing
-	call drawCell, [(tile ptr esi).icon], ebx, edx, BOARDWIDTHLOGIC
+	call drawCell, [(tile ptr esi).icon], ebx, edx, [@@size]
 
 	@@skip:
 	inc ebx
-	cmp ebx, BOARDWIDTHLOGIC
+	cmp ebx, [@@size]
 	jb short @@col
 	inc edx
-	cmp edx, BOARDLENGTHLOGIC
+	cmp edx, [@@size]
 	jb short @@row
 
 	ret
@@ -201,7 +202,7 @@ PROC drawCell
 endp drawCell
 
 Proc SpawnTile
-	ARG  @@count:dword
+	ARG  @@count:dword, @@size, @@board
 	Uses ebx, esi, ecx, edx, edi
 	mov edi, [@@count] ; number of tiles to spawn
 	test edi, edi
@@ -212,10 +213,12 @@ Proc SpawnTile
 	@@spawn:
 	xor	edx, edx
 	call rand16
-	mov	esi, BOARDSIZELOGIC
+	mov	esi, [@@size]
+	imul esi,[@@size]
 	div	esi 	; divide by board size to get a random tile index
 	imul edx, SIZE tile
-	lea esi, [board + edx]
+	mov esi, [@@board]
+	add esi, edx
 	
 	cmp	[(tile ptr esi).value], 0
 	je	@@found
@@ -459,7 +462,7 @@ PROC updateGameOverMenu
 	@@confirm:
 	cmp [MenuSelected], 0
 	jne short @@exit
-	call resetGame	; Try again confirmed, game restarts
+	;call resetGame	; Try again confirmed, game restarts ; effe uitgecomment
 	jmp @@done
 	@@exit:
 	mov [quit], 1
@@ -503,19 +506,22 @@ PROC updateWinMenu
 	ret
 ENDP updateWinMenu
 
-PROC resetGame
+PROC resetGame ;moet nog ergens een menutje tussen
 	; starts new game
+	ARG @@size, @@board
 	USES eax, ecx, edi
 	
-	mov edi, offset board 
-	mov ecx, BOARDSIZELOGIC * SIZE tile
+	mov edi, [@@board]
+	mov ecx, [@@size]
+	imul ecx,[@@size]
+	imul ecx, SIZE tile
 	xor al, al 
 	rep stosb
 	mov [score], 0
 	mov [gameState], STATE_PLAYING
 	mov [MenuSelected], 0
 	call fillRect, 0, 0, SCRWIDTH, SCRHEIGHT, 0 
-	call SpawnTile, 2   
+	call SpawnTile, 2, [@@size], [@@board]
 	mov [redraw], 1 
 	mov [hasWon], 0
 	ret
@@ -558,14 +564,16 @@ ENDP handleInput
 PROC checkGameState
 	; checks if the game is won, lost or still playing
 	; returns STATE_WON, STATE_LOST or STATE_PLAYING in eax
+	ARG @@size, @@board
 	USES ebx, ecx, edx, esi, edi
 	
 	cmp [hasWon], 0
 	jne @@moves ; already won earlier: skip the win check
 
 	; loop over all tiles to check if any tile has value 2048 (exponent 11)
-	mov esi, offset board
-	mov ecx, BOARDSIZELOGIC
+	mov esi, [@@board]
+	mov ecx, [@@size]
+	imul ecx, ecx
 	@@winLoop:
 	cmp [(tile ptr esi).value], WINVALUE
 	je @@won
@@ -574,7 +582,9 @@ PROC checkGameState
 	
 	; check if any move is possible (if any tile has a neighbor with the same value)
 	@@moves:
-	mov esi, offset board 	; esi = address of the current tile
+	mov ecx, [@@size]
+	dec ecx
+	mov esi, [@@board]	; esi = address of the current tile
 	xor edx, edx			; edx = y
 	@@row:
 	xor ebx, ebx		; ebx = x
@@ -583,26 +593,29 @@ PROC checkGameState
 	test al, al
 	jz @@playing 		; if the tile is empty, the game is still playing
 
-	cmp ebx, BOARDWIDTHLOGIC-1
+
+	cmp ebx, ecx
 	jae @@noRight 		; if the tile is on the right edge, don't check right neighbor
 	lea edi, [esi + SIZE tile]	; edi = address of the right neighbor
 	cmp al,[(tile ptr edi).value] 
 	je @@playing	; if the right neighbor has the same value, you can still merge
 	
 	@@noRight:
-	cmp edx, BOARDLENGTHLOGIC-1
+	cmp edx, ecx
 	jae @@noDown	; if the tile is on the bottom edge, don't check down neighbor
-	lea edi, [esi + BOARDWIDTHLOGIC*SIZE tile] ; edi = address of the down neighbor
+	mov edi, [@@size]
+	imul edi, SIZE tile
+	add edi, esi ; edi = address of the down neighbor
 	cmp al,[(tile ptr edi).value]
 	je short @@playing	; again, if the down neighbor has the same value, you can still merge
 
 	@@noDown:
 	add esi, SIZE tile
 	inc ebx
-	cmp ebx, BOARDWIDTHLOGIC
+	cmp ebx, [@@size]
 	jb @@col
 	inc edx
-	cmp edx, BOARDLENGTHLOGIC
+	cmp edx, [@@size]
 	jb @@row
 	mov eax, STATE_LOST ; no empty tile and no merge possible, game is lost
 	ret
@@ -616,14 +629,8 @@ PROC checkGameState
 	ret
 ENDP checkGameState
 
-PROC UpdateGameState
-	; updates the game state based on the current direction of movement. 
-	; if a move was made, it spawns a new tile and sets the redraw flag.
-	USES eax
-
-	cmp [gameState], STATE_PLAYING
-	jne @@done ; game over or won: ignore moves
-
+PROC Movement
+	ARG @@size,@@board
 	cmp [direction], DIRECTION_RIGHT
 	je @@right
 	cmp [direction], DIRECTION_LEFT
@@ -636,22 +643,47 @@ PROC UpdateGameState
 	jmp @@done
 
 	@@right:
-	call slideRight
+	call slideRight, [@@size],[@@board]
 	jmp @@check
 	@@left:	
-	call slideLeft
+	call slideLeft, [@@size],[@@board]
 	jmp @@check
 	@@down:
-	call slideDown
+	call slideDown, [@@size],[@@board]
 	jmp @@check
 	@@up:
-	call slideUp
+	call slideUp, [@@size],[@@board]
 	jmp @@check
 	@@check:
 	test eax, eax
 	jz @@done					
-	call SpawnTile, 1
+	call SpawnTile, 1, [@@size], [@@board]
 	mov [redraw], 1
+
+	@@done:
+	ret
+ENDP Movement
+
+
+PROC UpdateGameState
+	; updates the game state based on the current direction of movement. 
+	; if a move was made, it spawns a new tile and sets the redraw flag.
+	USES eax
+
+	cmp [gameState], STATE_PLAYING
+	jne @@done ; game over or won: ignore moves
+	
+	cmp [gamesize], GAMEMODE3
+	je @@gamemode3
+	cmp [gamesize], GAMEMODE4
+	je @@gamemode4
+
+	@@gamemode3:
+	Call Movement, BOARDWIDTH3LOGIC, offset boardThree
+	jmp @@done
+	@@gamemode4:
+	Call Movement, BOARDWIDTH4LOGIC, offset boardFour
+	jmp @@done
 
 	@@done:
 	ret
@@ -663,12 +695,12 @@ PROC higherSlide
 	; the direction in which you traverse the line (@@step: +1 or -1)
 	; how many bytes you shift per position within the line (@@tile: SIZE tile)
 	; how many bytes you shift to reach the next line (@@row: BOARDWIDTHLOGIC*SIZE tile for rows, SIZE tile for columns)
-	ARG 	@@start, @@step, @@condition, @@tile, @@row 
+	ARG 	@@start, @@step, @@condition, @@tile, @@row, @@size, @@board
 	; @@condition is the value of the index that indicates the end of the line (-1 or BOARDWIDTHLOGIC)
 	USES ebx, ecx, edx, esi, edi
 	mov [moved], 0
-	mov esi, offset board ; begin of line to process
-	mov ebx, BOARDWIDTHLOGIC ; #rows to process
+	mov esi, [@@board] ; begin of line to process
+	mov ebx, [@@size] ; #rows to process
 	
 	@@rowLoop: 
 	mov [dword ptr tempRow], 0	; clear the temporary row
@@ -733,7 +765,7 @@ PROC higherSlide
 	
 	@@nextWrite:
 	inc ecx
-	cmp ecx, BOARDWIDTHLOGIC
+	cmp ecx, [@@size]
 	jb short @@write
 
 	add esi, [@@row] ; move to next row
@@ -745,24 +777,76 @@ PROC higherSlide
 ENDP higherSlide
 
 Proc slideLeft
-	call higherSlide, 0, -1, BOARDWIDTHLOGIC, SIZE tile, BOARDWIDTHLOGIC*SIZE tile
+	ARG @@size, @@board
+	USES edx, ebx
+	mov edx, [@@size]
+	mov ebx, edx
+	imul ebx, SIZE tile
+	call higherSlide, 0, -1, edx, SIZE tile, ebx, edx,[@@board]
 	ret
 endp slideLeft
 
 Proc slideRight
-	call higherSlide, BOARDWIDTHLOGIC-1, 1, -1, SIZE tile, BOARDWIDTHLOGIC*SIZE tile
+	ARG @@size, @@board
+	USES edx, ebx, ecx
+	mov edx, [@@size]
+	mov ebx, edx
+	mov ecx, ebx
+	dec ecx
+	imul ebx, SIZE tile
+	call higherSlide, ecx, 1, -1, SIZE tile, ebx, edx,[@@board]
 	ret
 endp slideRight
 
 Proc slideDown
-	call higherSlide, BOARDWIDTHLOGIC-1, 1, -1, BOARDWIDTHLOGIC*SIZE tile, SIZE tile
+	ARG @@size, @@board
+	USES edx, ebx, ecx
+	mov edx, [@@size]
+	mov ebx, edx
+	mov ecx, ebx
+	dec ecx
+	imul ebx, SIZE tile
+	call higherSlide, ecx, 1, -1, ebx, SIZE tile, edx, [@@board]
 	ret
 endp slideDown
 
 Proc slideUp
-	call higherSlide, 0, -1, BOARDWIDTHLOGIC, BOARDWIDTHLOGIC*SIZE tile, SIZE tile
+	ARG @@size, @@board
+	USES edx, ebx
+	mov edx, [@@size]
+	mov ebx, edx
+	imul ebx, SIZE tile
+	call higherSlide, 0, -1, edx, ebx, SIZE tile, edx, [@@board]
 	ret
 endp slideUp
+
+PROC actionPerGamesize
+	ARG @@start
+	USES eax
+	mov eax, 0
+	cmp [gamesize], GAMEMODE3
+	je @@gamemode3
+	cmp [gamesize], GAMEMODE4
+	je @@gamemode4
+	@@gamemode3:
+	call draw3Bg
+	cmp eax, [@@start]
+	JE @@state3
+	call SpawnTile, 2 ,BOARDWIDTH3LOGIC, offset boardThree
+	@@state3:
+	call drawGameState,BOARDWIDTH3LOGIC, offset boardThree
+	JMP @@gamemodedone
+	@@gamemode4:
+	call draw4Bg
+	cmp eax, [@@start]
+	JE @@state4
+	call SpawnTile, 2 ,BOARDWIDTH4LOGIC, offset boardFour
+	@@state4:
+	call drawGameState,BOARDWIDTH4LOGIC, offset boardFour
+	JMP @@gamemodedone
+	@@gamemodedone:
+	ret
+ENDP actionPerGamesize
 
 PROC main
 	sti
@@ -772,9 +856,7 @@ PROC main
 
 	call setVideoMode, 13h
 	call __keyb_installKeyboardHandler
-    call draw3Bg
-	call SpawnTile, 2
-	call drawGameState
+    call actionPerGamesize, 1
 	call drawScore
     @@gameLoop:
     CALL wait_VBLANK, 1
@@ -783,7 +865,17 @@ PROC main
 	
 	cmp [gameState], STATE_PLAYING
 	jne @@notPlaying
-	call checkGameState
+	cmp [gamesize], GAMEMODE3
+	je @@gamemode3
+	cmp [gamesize], GAMEMODE4
+	je @@gamemode4
+	@@gamemode3:
+	call checkGameState, BOARDWIDTH3LOGIC, offset boardThree
+	JMP @@gamemodedone
+	@@gamemode4:
+	call checkGameState, BOARDWIDTH4LOGIC, offset boardFour
+	JMP @@gamemodedone
+	@@gamemodedone:
 	mov [gameState], al
 	cmp al, STATE_PLAYING
 	je @@draw
@@ -807,8 +899,7 @@ PROC main
 	je @@drawGameOver
 	cmp [gameState], STATE_WON
 	je @@drawWin
-	call draw3Bg			
-	call drawGameState
+	call actionPerGamesize, 0
 	call drawScore
 	jmp @@drawn
 	@@drawGameOver:
@@ -833,7 +924,8 @@ ENDP main
 ; DATA
 ; -------------------------------------------------------------------
 DATASEG
-board tile BOARDWIDTHLOGIC dup(BOARDLENGTHLOGIC dup(<0, 0>))
+boardThree tile BOARDWIDTH3LOGIC dup(BOARDLENGTH3LOGIC dup(<0, 0>))
+boardFour tile BOARDWIDTH4LOGIC dup(BOARDLENGTH4LOGIC dup(<0, 0>))
 OneCell_file db "assets/2Cell.bin", 0
 TwoCell_file db "assets/4Cell.bin", 0
 ThreeCell_file db "assets/8Cell.bin", 0
@@ -868,6 +960,7 @@ prevState db 5 dup(0)
 direction db DIRECTION_NONE
 quit      db 0
 gameState db STATE_PLAYING
+gamesize  db 0 ; aanpassen om andere size te testen
 
 tempRow  db 4 dup(0)
 moved   db 0
