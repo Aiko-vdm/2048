@@ -171,16 +171,29 @@ PROC drawCell
     USES eax, ebx, ecx, edx
 
 	mov edx, [@@size]
+	imul edx,DISTANCEBETWEENCELLS+SMALLSPRITEWIDTH
+	sub edx, DISTANCEBETWEENCELLS
 
-	mov ebx, [@@x]
-	imul ebx, DISTANCEBETWEENCELLS+SMALLSPRITEWIDTH
-	add ebx, (SCRWIDTH-(edx*(DISTANCEBETWEENCELLS+SMALLSPRITEWIDTH)-DISTANCEBETWEENCELLS))/2 + BORDER
+	mov ebx, SCRWIDTH
+	sub ebx, edx
+	shr ebx, 1	
+	mov eax, [@@x]
+	imul eax, DISTANCEBETWEENCELLS+SMALLSPRITEWIDTH
+	add ebx, eax
 	
-	mov ecx, [@@y]
-	imul ecx, DISTANCEBETWEENCELLS+SMALLSPRITEHEIGHT
-	add ecx, (SCRHEIGHT-(edx*(DISTANCEBETWEENCELLS+SMALLSPRITEWIDTH)-DISTANCEBETWEENCELLS))/2 + BORDER
+	mov ecx, SCRHEIGHT
+	sub ecx, edx
+	shr ecx, 1
+	mov eax, [@@y]
+	imul eax, DISTANCEBETWEENCELLS+SMALLSPRITEWIDTH
+	add ecx, eax
 
 	lea eax, [SmallSprite + 8]
+	cmp [@@size], 4
+	jz @@nooffset
+	sub ebx, 2
+	sub ecx, 2
+	@@nooffset:
 	call ReadFile,[@@cell], eax,SMALLDATASIZE
 	call drawSprite, offset SmallSprite, VMEMADR, ebx, ecx
 
