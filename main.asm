@@ -21,15 +21,19 @@ BORDER EQU 16
 THREESPRITEWIDTH EQU 134
 THREESPRITEHEIGHT EQU 134
 THREESPRITEDATASIZE EQU THREESPRITEWIDTH*THREESPRITEHEIGHT
-FIVESPRITEWIDTH EQU 212
-FIVESPRITEHEIGHT EQU 200
-FIVESPRITEDATASIZE EQU FIVESPRITEWIDTH*FIVESPRITEHEIGHT
 
 FOURCHANCE EQU 5 ; 5% chance to spawn a 4
 
-BOARDLENGTHLOGIC EQU 4
-BOARDWIDTHLOGIC EQU 4
-BOARDSIZELOGIC EQU BOARDLENGTHLOGIC*BOARDWIDTHLOGIC
+BOARDLENGTH3LOGIC EQU 3
+BOARDWIDTH3LOGIC EQU 3
+BOARDSIZE3LOGIC EQU BOARDLENGTH3LOGIC*BOARDWIDTH3LOGIC
+BOARDLENGTH4LOGIC EQU 4
+BOARDWIDTH4LOGIC EQU 4
+BOARDSIZE4LOGIC EQU BOARDLENGTH4LOGIC*BOARDWIDTH4LOGIC
+
+BOARDLENGTHLOGIC EQU 3
+BOARDWIDTHLOGIC EQU 3
+BOARDSIZELOGIC EQU BOARDLENGTHLOGIC*BOARDWIDTHLOGIC ;tijdelijk
 
 CENTERX EQU (SCRWIDTH-BIGSPRITEWIDTH)/2
 CENTERY EQU (SCRHEIGHT-BIGSPRITEHEIGHT)/2
@@ -118,7 +122,7 @@ PROC drawGameState
 
 	cmp [(tile ptr esi).value], 0
 	je short @@skip					; empty tile draw nothing
-	call drawCell, [(tile ptr esi).icon], ebx, edx
+	call drawCell, [(tile ptr esi).icon], ebx, edx, BOARDWIDTHLOGIC
 
 	@@skip:
 	inc ebx
@@ -130,26 +134,6 @@ PROC drawGameState
 
 	ret
 endp drawGameState
-
-PROC Centerx
-	; returns the x coordinate where the corner of the background should be so its centerd
-	arg @@width: dword
-	uses eax,edx
-	mov eax, SCRWIDTH
-	sub eax, [@@width]
-	shr eax, 1
-	ret
-endp Centerx
-
-PROC Centery
-	; returns the y coordinate where the corner of the background should be so its centerd
-	arg @@height: dword
-	uses eax,edx
-	mov eax, SCRHEIGHT
-	sub eax, [@@height]
-	shr eax, 1
-	ret
-endp Centery
 
 PROC drawInit
 	arg 	@@sprite: dword,@@file: dword,@@datasize: dword, @@width: dword, @@height: dword
@@ -167,7 +151,6 @@ PROC drawInit
 	sub ecx, [@@height]
 	shr ecx, 1	
 	call drawSprite, [@@sprite], VMEMADR, ebx, ecx
-	;call drawSprite, offset [@@sprite], VMEMADR, call centerx [@@centerx], call centery [@@centery]
 
     ret
 endp drawInit
@@ -182,23 +165,20 @@ PROC draw3Bg
 	ret
 endp draw3Bg
 
-PROC draw5Bg
-	call drawInit, offset FiveSprite, offset FiveBackground_file, FIVESPRITEDATASIZE, FIVESPRITEWIDTH, FIVESPRITEHEIGHT
-	ret
-endp draw5Bg
-
 PROC drawCell
 	; draws a cell at the given coordinates
-	ARG 	@@cell:dword, @@x:dword, @@y:dword
+	ARG 	@@cell:dword, @@x:dword, @@y:dword, @@size:dword
     USES eax, ebx, ecx, edx
+
+	mov edx, [@@size]
 
 	mov ebx, [@@x]
 	imul ebx, DISTANCEBETWEENCELLS+SMALLSPRITEWIDTH
-	add ebx, CENTERX + BORDER
+	add ebx, (SCRWIDTH-(edx*(DISTANCEBETWEENCELLS+SMALLSPRITEWIDTH)-DISTANCEBETWEENCELLS))/2 + BORDER
 	
 	mov ecx, [@@y]
 	imul ecx, DISTANCEBETWEENCELLS+SMALLSPRITEHEIGHT
-	add ecx, CENTERY + BORDER
+	add ecx, (SCRHEIGHT-(edx*(DISTANCEBETWEENCELLS+SMALLSPRITEWIDTH)-DISTANCEBETWEENCELLS))/2 + BORDER
 
 	lea eax, [SmallSprite + 8]
 	call ReadFile,[@@cell], eax,SMALLDATASIZE
@@ -779,7 +759,7 @@ PROC main
 
 	call setVideoMode, 13h
 	call __keyb_installKeyboardHandler
-    call draw4Bg
+    call draw3Bg
 	call SpawnTile, 2
 	call drawGameState
 	call drawScore
@@ -814,7 +794,7 @@ PROC main
 	je @@drawGameOver
 	cmp [gameState], STATE_WON
 	je @@drawWin
-	call draw4Bg			
+	call draw3Bg			
 	call drawGameState
 	call drawScore
 	jmp @@drawn
@@ -862,7 +842,6 @@ Background_file db "assets/Bg.bin", 0
 EmptyCell_file db "assets/ECell.bin", 0
 FilledBackground_file db "assets/FBg.bin", 0
 ThreeBackground_file db "assets/3BG.bin", 0
-FiveBackground_file db "assets/5BG.bin", 0
 
 BigSprite DD BIGSPRITEWIDTH, BIGSPRITEHEIGHT
 DB BIGDATASIZE DUP(0)
@@ -870,8 +849,6 @@ SmallSprite DD SMALLSPRITEWIDTH, SMALLSPRITEHEIGHT
 DB SMALLDATASIZE DUP(0)
 ThreeSprite DD THREESPRITEWIDTH, THREESPRITEHEIGHT
 DB THREESPRITEDATASIZE DUP(0)
-FiveSprite DD FIVESPRITEWIDTH, FIVESPRITEHEIGHT
-DB FIVESPRITEDATASIZE DUP(0)
 
 keyTable  db KEY_UP, KEY_DOWN, KEY_LEFT, KEY_RIGHT, KEY_ENTER   ; index + 1 = DIRECTION_xxx
 prevState db 5 dup(0)
