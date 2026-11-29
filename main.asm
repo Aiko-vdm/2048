@@ -381,6 +381,34 @@ PROC drawButton
 	ret
 ENDP drawButton
 
+PROC drawStartMenu
+	; draws the start menu where you can choose size of grid
+	USES eax
+
+	call fillRect, 0, 0, SCRWIDTH, SCRHEIGHT, 0	; make whole screen black
+
+	call setDrawCursor, 18, 4
+	call printString, offset txtTitle
+	call setDrawCursor, 11, 7
+	call printString, offset txtChooseSize
+
+	; button 3 X 3 (selected when MenuSelected = GAMEMODE3 = 0)
+	xor eax, eax
+	cmp [MenuSelected], GAMEMODE3
+	sete al ; al = 1 when equal, else 0
+	call drawButton, 92, 18, 12, offset txtSize3, eax
+
+	; button 4 X 4 (selected when MenuSelected = GAMEMODE4 = 1)
+	xor eax, eax
+	cmp [MenuSelected], GAMEMODE4
+	sete al
+	call drawButton, 116, 18, 15, offset txtSize4, eax
+
+	call setDrawCursor, 12, 20
+	call printString, offset txtControls
+	ret
+ENDP drawStartMenu
+
 PROC drawGameOver
 	; draws game over screen with buttons "TRY AGAIN" and "EXIT"
 	uses eax
@@ -440,6 +468,40 @@ PROC drawWin
 	call printString, offset txtControls
 	ret
 ENDP drawWin
+
+PROC startMenu
+	; has its own loop: stay here until Enter or Escape is pressed 
+	USES eax
+
+	mov [MenuSelected], 0	; begin with 3 X 3
+	call drawStartMenu	; draw for the first time
+
+	@@loop:
+	call wait_VBLANK, 1	; same 60 fps as in game loop
+	call handleInput
+	cmp [quit], 0
+	jne short @@done	; Escape: game shuts off
+
+	movzx eax, [direction]
+	cmp eax, DIRECTION_UP
+	je short @@switch
+	cmp eax, DIRECTION_DOWN
+	je short @@switch	; up or down both just switch selected button
+	cmp eax, DIRECTION_ENTER
+	je short @@confirm
+	jmp short @@loop ; other key/no key was pressed, we wait
+
+	@@switch:
+	xor [MenuSelected], 1	; switch 0 to 1 or 1 to 0
+	call drawStartMenu	; the color changed: redraw
+	jmp short @@loop
+
+	@@confirm:
+	mov al, [MenuSelected]
+	mov [gamesize], al	; 0 = 3x3, 1 = 4x4
+	@@done:
+	ret
+ENDP startMenu
 
 PROC updateGameOverMenu
 	; handles Game Over menu 
@@ -980,6 +1042,12 @@ hasWon          db 0                ; 1 = player already won and chose to keep p
 txtYouWin       db "YOU WIN", 0
 txtYourScore    db "YOUR SCORE", 0
 txtKeepPlaying  db "KEEP PLAYING", 0
+
+backToMenu     db 0                       ; 1 = back to start menu (after TRY AGAIN)
+txtTitle       db "2048", 0
+txtChooseSize  db "CHOOSE BOARD SIZE", 0
+txtSize3       db "3 X 3", 0
+txtSize4       db "4 X 4", 0
 
 iconTable dd offset OneCell_file, offset TwoCell_file, offset ThreeCell_file
           dd offset FourCell_file, offset FiveCell_file, offset SixCell_file
