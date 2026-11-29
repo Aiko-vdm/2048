@@ -109,9 +109,9 @@ PROC drawGameState
 	ARG @@size, @@board
     USES eax, ebx, edx, esi
 
-	xor edx, edx					; edx = y (row)
+	xor edx, edx	; edx = y (row)
 	@@row:
-	xor ebx, ebx					; ebx = x (column)
+	xor ebx, ebx	; ebx = x (column)
 	@@col:
 	; esi = adres of tile (y * 4 + x) on board
 	mov eax, edx
@@ -122,7 +122,7 @@ PROC drawGameState
 	add esi, eax
 
 	cmp [(tile ptr esi).value], 0
-	je short @@skip					; empty tile draw nothing
+	je short @@skip	; empty tile draw nothing
 	call drawCell, [(tile ptr esi).icon], ebx, edx, [@@size]
 
 	@@skip:
@@ -370,13 +370,13 @@ PROC drawButton
 	ARG @@y:dword, @@col:dword, @@row:dword, @@text:dword, @@selected:dword
 	USES eax
 
-	mov eax, IDLE_COLOR                 ; assume not selected
+	mov eax, IDLE_COLOR	; assume not selected
 	cmp [@@selected], 0
 	je short @@draw
-	mov eax, SELECTED_COLOR             ; selected: red
+	mov eax, SELECTED_COLOR	; selected: red
 	@@draw:
-	call fillRect, 112, [@@y], 96, 16, eax      ; rectangle first
-	call setDrawCursor, [@@col], [@@row]        ; then the text on top of it
+	call fillRect, 112, [@@y], 96, 16, eax 	; rectangle first
+	call setDrawCursor, [@@col], [@@row]	; then the text on top of it
 	call printString, [@@text]
 	ret
 ENDP drawButton
@@ -453,9 +453,9 @@ PROC drawWin
 	call printNumber, [score]
 	
 	; button "KEEP PLAYING"
-	xor eax, eax                        ; changes the flags
+	xor eax, eax 	; changes the flags
 	cmp [MenuSelected], 0
-	sete al                             ; al = 1 if equal (selected), else 0
+	sete al	; al = 1 if equal (selected), else 0
 	call drawButton, 92, 14, 12, offset txtKeepPlaying, eax
 	
 	;button "EXIT"
@@ -537,32 +537,32 @@ PROC updateWinMenu
 	; handles win menu
 	USES eax
 
-	movzx eax, [direction]              ; the input of this frame
+	movzx eax, [direction]	; the input of this frame
 	cmp eax, DIRECTION_UP
 	je short @@switch
 	cmp eax, DIRECTION_DOWN
-	je short @@switch                   ; up and down both switch the selected button
+	je short @@switch	; up and down both switch the selected button
 	cmp eax, DIRECTION_ENTER
 	je short @@confirm
-	jmp short @@done                    ; any other key: nothing
+	jmp short @@done ; any other key: nothing
 
 	@@switch:
-	xor [MenuSelected], 1       ; switch 0 to 1 or 1 to 0
-	mov [redraw], 1                     ; the color changed: redraw
+	xor [MenuSelected], 1	; switch 0 to 1 or 1 to 0
+	mov [redraw], 1	; the color changed: redraw
 	jmp short @@done
 
 	@@confirm:
 	cmp [MenuSelected], 0
 	jne short @@exit
 	; KEEP PLAYING
-	mov [hasWon], 1                     ; don't detect the 2048 tile as a win again
-	mov [gameState], STATE_PLAYING      ; the game continues
-	mov [MenuSelected], 0       ; reset the menu for next time
-	call fillRect, 0, 0, SCRWIDTH, SCRHEIGHT, 0     ; remove the win screen text
-	mov [redraw], 1                     ; main draws board and score again
+	mov [hasWon], 1	; don't detect the 2048 tile as a win again
+	mov [gameState], STATE_PLAYING	; the game continues
+	mov [MenuSelected], 0	; reset the menu for next time
+	call fillRect, 0, 0, SCRWIDTH, SCRHEIGHT, 0	; remove the win screen text
+	mov [redraw], 1	; main draws board and score again
 	jmp short @@done
 	@@exit:
-	mov [quit], 1                       ; EXIT: the main loop ends
+	mov [quit], 1	; EXIT: the main loop ends
 
 	@@done:
 	ret
@@ -648,13 +648,13 @@ PROC checkGameState
 	mov ecx, [@@size]
 	dec ecx
 	mov esi, [@@board]	; esi = address of the current tile
-	xor edx, edx			; edx = y
+	xor edx, edx	; edx = y
 	@@row:
-	xor ebx, ebx		; ebx = x
+	xor ebx, ebx	; ebx = x
 	@@col:
 	mov al, [(tile ptr esi).value]
 	test al, al
-	jz @@playing 		; if the tile is empty, the game is still playing
+	jz @@playing	; if the tile is empty, the game is still playing
 
 
 	cmp ebx, ecx
@@ -1057,7 +1057,7 @@ txtYouWin       db "YOU WIN", 0
 txtYourScore    db "YOUR SCORE", 0
 txtKeepPlaying  db "KEEP PLAYING", 0
 
-backToMenu     db 0                       ; 1 = back to start menu (after TRY AGAIN)
+backToMenu     db 0 	; 1 = back to start menu (after TRY AGAIN)
 txtTitle       db "2048", 0
 txtChooseSize  db "CHOOSE BOARD SIZE", 0
 txtSize3       db "3 X 3", 0
