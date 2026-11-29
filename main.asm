@@ -524,7 +524,7 @@ PROC updateGameOverMenu
 	@@confirm:
 	cmp [MenuSelected], 0
 	jne short @@exit
-	;call resetGame	; Try again confirmed, game restarts ; effe uitgecomment
+	mov [backToMenu], 1 ; back to start menu
 	jmp @@done
 	@@exit:
 	mov [quit], 1
@@ -568,24 +568,25 @@ PROC updateWinMenu
 	ret
 ENDP updateWinMenu
 
-PROC resetGame ;moet nog ergens een menutje tussen
+PROC resetGame 
 	; starts new game
-	ARG @@size, @@board
 	USES eax, ecx, edi
 	
-	mov edi, [@@board]
-	mov ecx, [@@size]
-	imul ecx,[@@size]
-	imul ecx, SIZE tile
+	mov edi, offset boardThree
+	mov ecx, BOARDSIZE3LOGIC * SIZE tile
 	xor al, al 
 	rep stosb
+	
+	mov edi, offset boardFour
+	mov ecx, BOARDSIZE4LOGIC * SIZE tile
+	rep stosb
+
 	mov [score], 0
 	mov [gameState], STATE_PLAYING
 	mov [MenuSelected], 0
-	call fillRect, 0, 0, SCRWIDTH, SCRHEIGHT, 0 
-	call SpawnTile, 2, [@@size], [@@board]
 	mov [redraw], 1 
 	mov [hasWon], 0
+	mov [backToMenu], 0
 	ret
 ENDP resetGame
 
@@ -918,8 +919,17 @@ PROC main
 
 	call setVideoMode, 13h
 	call __keyb_installKeyboardHandler
+	
+	@@newGame:
+	call startMenu ; choose size
+	cmp [quit], 0
+	jne @@exit 
+	call resetGame
+	call fillRect, 0, 0, SCRWIDTH, SCRHEIGHT, 0 ; remove menu from the screen
     call actionPerGamesize, 1
 	call drawScore
+	mov [redraw], 0 
+
     @@gameLoop:
     CALL wait_VBLANK, 1
 	call handleInput
@@ -974,8 +984,12 @@ PROC main
 
 	@@noDraw:
 	cmp [quit], 0
-	je @@gameLoop
+	jne short @@exit 
+	cmp [backToMenu], 0
+	jne @@newGame
+	jmp @@gameLoop
 
+	@@exit:
 	call __keyb_uninstallKeyboardHandler
 	call setVideoMode, 03h
     mov ax,4c00h 
