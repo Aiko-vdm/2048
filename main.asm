@@ -10,32 +10,29 @@ INCLUDE "spritedp.inc"
 VMEMADR EQU 0A0000h	; video memory address  320x200
 SCRWIDTH EQU 320	; screen witdth
 SCRHEIGHT EQU 200	; screen height
-BIGSPRITEWIDTH EQU 176
-BIGSPRITEHEIGHT EQU 176
-BIGDATASIZE EQU BIGSPRITEWIDTH*BIGSPRITEHEIGHT
-SMALLSPRITEWIDTH EQU 32
-SMALLSPRITEHEIGHT EQU 32
+BIGSPRITEWIDTH EQU 176 ; width of the background sprite for 4x4 game
+BIGSPRITEHEIGHT EQU 176 ;height of the background sprite for 4x4 game
+BIGDATASIZE EQU BIGSPRITEWIDTH*BIGSPRITEHEIGHT 
+SMALLSPRITEWIDTH EQU 32 ; width of the sprite for the tiles
+SMALLSPRITEHEIGHT EQU 32 ; height of the sprite for the tiles
 SMALLDATASIZE EQU SMALLSPRITEWIDTH*SMALLSPRITEHEIGHT
-DISTANCEBETWEENCELLS EQU 5
-BORDER EQU 16
-THREESPRITEWIDTH EQU 134
-THREESPRITEHEIGHT EQU 134
+DISTANCEBETWEENCELLS EQU 5 ;dark grey area between the tiles
+BORDER EQU 16 ; dark grey area around the outside of the board
+THREESPRITEWIDTH EQU 134 ; width of the background sprite for 3x3 game
+THREESPRITEHEIGHT EQU 134 ; height of the background sprite for 3x3 game
 THREESPRITEDATASIZE EQU THREESPRITEWIDTH*THREESPRITEHEIGHT
 
 FOURCHANCE EQU 5 ; 5% chance to spawn a 4
 
-BOARDLENGTH3LOGIC EQU 3
+BOARDLENGTH3LOGIC EQU 3 ;size of the board for 3x3 game
 BOARDWIDTH3LOGIC EQU 3
 BOARDSIZE3LOGIC EQU BOARDLENGTH3LOGIC*BOARDWIDTH3LOGIC
-BOARDLENGTH4LOGIC EQU 4
+BOARDLENGTH4LOGIC EQU 4 ; size of the board for 4x4 game
 BOARDWIDTH4LOGIC EQU 4
 BOARDSIZE4LOGIC EQU BOARDLENGTH4LOGIC*BOARDWIDTH4LOGIC
 
-GAMEMODE3 EQU 0
+GAMEMODE3 EQU 0 
 GAMEMODE4 EQU 1
-
-CENTERX EQU (SCRWIDTH-BIGSPRITEWIDTH)/2
-CENTERY EQU (SCRHEIGHT-BIGSPRITEHEIGHT)/2
 
 KEY_ESC   EQU 01h
 KEY_UP    EQU 48h
@@ -144,11 +141,11 @@ PROC drawInit
 	add eax, 8
 	call ReadFile, [@@file], eax, [@@datasize]
 
-	mov ebx, SCRWIDTH
+	mov ebx, SCRWIDTH ;centers the background (width)
 	sub ebx, [@@width]
 	shr ebx, 1						
 
-	mov ecx, SCRHEIGHT
+	mov ecx, SCRHEIGHT ;centers the background (height)
 	sub ecx, [@@height]
 	shr ecx, 1	
 	call drawSprite, [@@sprite], VMEMADR, ebx, ecx
@@ -156,12 +153,12 @@ PROC drawInit
     ret
 endp drawInit
 
-PROC draw4Bg
+PROC draw4Bg ;draws the background for 4x4 game
 	call drawInit, offset BigSprite, offset FilledBackground_file, BIGDATASIZE, BIGSPRITEWIDTH, BIGSPRITEHEIGHT
 	ret
 endp draw4Bg
 
-PROC draw3Bg
+PROC draw3Bg ;draws the background for 3x3 game
 	call drawInit, offset ThreeSprite, offset ThreeBackground_file, THREESPRITEDATASIZE, THREESPRITEWIDTH, THREESPRITEHEIGHT
 	ret
 endp draw3Bg
@@ -590,8 +587,6 @@ PROC resetGame
 	ret
 ENDP resetGame
 
-
-
 PROC handleInput
 	; checks each frame if a new arrow key has been pressed and stores result in variable
 	USES eax, ebx, ecx, edx
@@ -694,7 +689,7 @@ ENDP checkGameState
 
 PROC Movement
 	ARG @@size,@@board
-	cmp [direction], DIRECTION_RIGHT
+	cmp [direction], DIRECTION_RIGHT ;if the direction is right, call slideRight
 	je @@right
 	cmp [direction], DIRECTION_LEFT
 	je @@left
@@ -706,7 +701,7 @@ PROC Movement
 	jmp @@done
 
 	@@right:
-	call slideRight, [@@size],[@@board]
+	call slideRight, [@@size],[@@board] ;slides the tiles and merges them if possible
 	jmp @@check
 	@@left:	
 	call slideLeft, [@@size],[@@board]
@@ -720,7 +715,7 @@ PROC Movement
 	@@check:
 	test eax, eax
 	jz @@done					
-	call SpawnTile, 1, [@@size], [@@board]
+	call SpawnTile, 1, [@@size], [@@board] ;spawns new tile
 	mov [redraw], 1
 
 	@@done:
@@ -883,21 +878,21 @@ Proc slideUp
 	ret
 endp slideUp
 
-PROC actionPerGamesize
+PROC actionPerGamesize ;runs the actions that are specific to the current game size (3x3 or 4x4)
 	ARG @@start
 	USES eax
 	mov eax, 0
-	cmp [gamesize], GAMEMODE3
+	cmp [gamesize], GAMEMODE3 ; if gamemode is 3x3, use all the calls for 3x3, else use the calls for 4x4
 	je @@gamemode3
 	cmp [gamesize], GAMEMODE4
 	je @@gamemode4
 	@@gamemode3:
-	call draw3Bg
+	call draw3Bg ; draws the background
 	cmp eax, [@@start]
 	JE @@state3
-	call SpawnTile, 2 ,BOARDWIDTH3LOGIC, offset boardThree
+	call SpawnTile, 2 ,BOARDWIDTH3LOGIC, offset boardThree ;spawns the first tile
 	@@state3:
-	call drawGameState,BOARDWIDTH3LOGIC, offset boardThree
+	call drawGameState,BOARDWIDTH3LOGIC, offset boardThree ;draws the current game state
 	JMP @@gamemodedone
 	@@gamemode4:
 	call draw4Bg
@@ -1000,6 +995,7 @@ ENDP main
 ; DATA
 ; -------------------------------------------------------------------
 DATASEG
+;arrays that store the current state of the game
 boardThree tile BOARDWIDTH3LOGIC dup(BOARDLENGTH3LOGIC dup(<0, 0>))
 boardFour tile BOARDWIDTH4LOGIC dup(BOARDLENGTH4LOGIC dup(<0, 0>))
 OneCell_file db "assets/2Cell.bin", 0
@@ -1024,6 +1020,7 @@ EmptyCell_file db "assets/ECell.bin", 0
 FilledBackground_file db "assets/FBg.bin", 0
 ThreeBackground_file db "assets/3BG.bin", 0
 
+;used for spritedp calls
 BigSprite DD BIGSPRITEWIDTH, BIGSPRITEHEIGHT
 DB BIGDATASIZE DUP(0)
 SmallSprite DD SMALLSPRITEWIDTH, SMALLSPRITEHEIGHT
@@ -1036,7 +1033,7 @@ prevState db 5 dup(0)
 direction db DIRECTION_NONE
 quit      db 0
 gameState db STATE_PLAYING
-gamesize  db 0 ; aanpassen om andere size te testen
+gamesize  db 0
 
 tempRow  db 4 dup(0)
 moved   db 0
